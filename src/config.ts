@@ -48,7 +48,11 @@ function parseEmail(value: string | undefined, name: string): string | undefined
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   parseBoolean(env.IMAP_TLS_INSECURE, false, "IMAP_TLS_INSECURE");
   const bearerToken = env.MCP_BEARER_TOKEN ?? "";
-  if (bearerToken.length < 16) {
+  if (
+    bearerToken.length < 16 ||
+    bearerToken !== bearerToken.trim() ||
+    bearerToken === "change-me-generate-with-openssl-rand-hex-32"
+  ) {
     throw new Error("MCP_BEARER_TOKEN must be set (at least 16 characters); refusing to start");
   }
   const names = (env.IMAP_ACCOUNTS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
