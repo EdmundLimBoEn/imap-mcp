@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { loadConfig } from "../src/config.js";
-import { baseEnv, cfg } from "./helpers.js";
+import { baseEnv, cfg, TOKEN } from "./helpers.js";
 
 describe("loadConfig", () => {
   const numericSettings = ["PORT", "IMAP_WORK_PORT", "IMAP_WORK_SMTP_PORT", "MAX_BODY_CHARS"];
@@ -58,6 +58,21 @@ describe("loadConfig", () => {
   it("refuses to start without a bearer token", () => {
     expect(() => loadConfig({ ...baseEnv, MCP_BEARER_TOKEN: "" })).toThrow(/MCP_BEARER_TOKEN/);
     expect(() => loadConfig({ ...baseEnv, MCP_BEARER_TOKEN: "short" })).toThrow(/MCP_BEARER_TOKEN/);
+  });
+  it("accepts a valid bearer token at startup", () => {
+    expect(cfg({ MCP_BEARER_TOKEN: TOKEN }).bearerToken).toBe(TOKEN);
+  });
+  it("rejects the shipped bearer placeholder at startup without echoing it", () => {
+    expect(() => cfg({ MCP_BEARER_TOKEN: "change-me-generate-with-openssl-rand-hex-32" })).toThrow(
+      new Error("MCP_BEARER_TOKEN must be set (at least 16 characters); refusing to start"),
+    );
+  });
+  it("rejects whitespace-padded bearer tokens at startup without echoing them", () => {
+    for (const value of [` ${TOKEN}`, `${TOKEN} `, `\t${TOKEN}\n`, " ".repeat(16)]) {
+      expect(() => cfg({ MCP_BEARER_TOKEN: value })).toThrow(
+        new Error("MCP_BEARER_TOKEN must be set (at least 16 characters); refusing to start"),
+      );
+    }
   });
   it("parses multiple accounts with defaults", () => {
     const c = cfg();
