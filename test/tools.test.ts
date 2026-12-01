@@ -237,6 +237,28 @@ describe("tools", () => {
     expect(ctx.b.read).not.toHaveBeenCalled();
     expect(ctx.b.setSeen).not.toHaveBeenCalled();
   });
+  it.each(["read_message", "mark_read", "mark_unread"])("%s accepts UID 4294967295", async (name) => {
+    const uid = 4294967295;
+    const r = await ctx.client.callTool({ name, arguments: {
+      account: "work", uidValidity: "123", ...(name === "read_message" ? { uid } : { uids: [1, uid] }),
+    } });
+    expect(r.isError).not.toBe(true);
+    if (name === "read_message") {
+      expect(ctx.b.read).toHaveBeenCalledWith(expect.anything(), "INBOX", uid, "123", 50);
+    } else {
+      expect(ctx.b.setSeen).toHaveBeenCalledWith(expect.anything(), "INBOX", [1, uid], "123", name === "mark_read");
+    }
+  });
+  it.each(["read_message", "mark_read", "mark_unread"])("%s rejects UID 4294967296 and non-integer UIDs before invoking the backend", async (name) => {
+    for (const uid of [4294967296, 1.5, "7", 0, -1]) {
+      const r = await ctx.client.callTool({ name, arguments: {
+        account: "work", uidValidity: "123", ...(name === "read_message" ? { uid } : { uids: [1, uid] }),
+      } });
+      expect(r.isError).toBe(true);
+    }
+    expect(ctx.b.read).not.toHaveBeenCalled();
+    expect(ctx.b.setSeen).not.toHaveBeenCalled();
+  });
   it.each(["list_messages", "search"])("%s exposes UIDVALIDITY in message references", async (name) => {
     const result = parse(await ctx.client.callTool({ name, arguments: { account: "work" } }));
     expect(result[0]).toMatchObject({ uid: 7, uidValidity: "123" });
