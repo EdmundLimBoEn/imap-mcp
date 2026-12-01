@@ -10,6 +10,7 @@ const fail = (msg: string) => ({ content: [{ type: "text" as const, text: msg }]
 const noCrlf = (s: string) => !/[\r\n]/.test(s);
 const header = z.string().refine(noCrlf, "CR/LF not allowed in headers");
 const address = z.string().email().refine(noCrlf, "CR/LF not allowed in addresses");
+const uid = z.number().int().positive().max(4294967295);
 const uidValidity = z.string().regex(/^[1-9][0-9]{0,9}$/)
   .refine((value) => Number(value) <= 4294967295, "UIDVALIDITY must be a nonzero 32-bit value")
   .describe("Mailbox UIDVALIDITY string returned by list_messages or search; required to reject stale UIDs");
@@ -103,7 +104,7 @@ export function buildServer(cfg: AppConfig, backend: MailBackend, limits = new R
     "read_message",
     {
       description: "Read one message: headers, plain-text body (size-capped) and attachment names. Does not mark it read.",
-      inputSchema: { account: acctSchema, folder: z.string().default("INBOX"), uid: z.number().int().positive(), uidValidity },
+      inputSchema: { account: acctSchema, folder: z.string().default("INBOX"), uid, uidValidity },
     },
     wrap(async (a: { account: string; folder: string; uid: number; uidValidity: string }) => {
       const m = await backend.read(get(a.account), a.folder, a.uid, a.uidValidity, cfg.maxBodyChars);
@@ -123,7 +124,7 @@ export function buildServer(cfg: AppConfig, backend: MailBackend, limits = new R
             account: acctSchema,
             folder: z.string().default("INBOX"),
             uidValidity,
-            uids: z.array(z.number().int().positive()).min(1).max(500),
+            uids: z.array(uid).min(1).max(500),
           },
         },
         wrap(async (a: { account: string; folder: string; uids: number[]; uidValidity: string }) => {
